@@ -291,13 +291,15 @@ ref_static_to_string(ref) := ref_to_string(array.slice(ref, 0, first_non_static)
 
 # METADATA
 # description: true if ref contains only static parts
-static_ref(ref) if count(ref.value) == 1 or not _non_static_ref(ref)
-
-# optimized inverse of static_ref benefitting from early exit
-# 100 is used only as a reasonable (well...) upper limit for a ref, but the
-# slice will be capped at the length of the ref anyway (avoids count)
-# regal ignore:narrow-argument
-_non_static_ref(ref) if array.slice(ref.value, 1, 100)[_].type in {"call", "var", "ref", "templatestring"}
+## optimized inverse of static_ref benefitting from early exit
+## 100 is used only as a reasonable (well...) upper limit for a ref, but the
+## slice will be capped at the length of the ref anyway (avoids count)
+## regal ignore:narrow-argument
+static_ref(terms) if {
+	every term in array.slice(terms, 1, 100) {
+		term.type in {"string", "number", "boolean", "null"}
+	}
+}
 
 # METADATA
 # description: provides a set of names of all built-in functions called in the input policy
@@ -399,9 +401,10 @@ is_chained_rule_body(rule, lines) if {
 # description: answers whether variable of `name` is found anywhere in provided rule `head`
 # scope: document
 var_in_head(head, name) if {
-	some type in ["key", "value"]
-	has_named_var(head[type], name)
-} else if {
+	has_named_var(head.key, name)
+} or {
+	has_named_var(head.value, name)
+} or {
 	some term in array.slice(head.ref, 1, 100)
 	has_named_var(term, name)
 }
@@ -416,9 +419,8 @@ var_in_call(calls, rule_index, name) if has_named_var(calls[rule_index][_].args[
 # METADATA
 # description: answers wether provided expression is an assignment (using `:=`)
 is_assignment(term) if {
-	term.type == "ref"
-	term.value[0].type == "var"
 	term.value[0].value == "assign"
+	term.type == "ref"
 }
 
 # METADATA
@@ -429,10 +431,12 @@ assignment_terms(terms) := [terms[1], terms[2]] if is_assignment(terms[0])
 # description: |
 #   For a given rule head name, this rule contains a list of locations where
 #   there is a rule head with that name.
-rule_head_locations[name] contains {"row": loc.row, "col": loc.col} if {
-	some rule_index, rule in _rules
+rule_head_locations[full_name] contains {"row": loc.row, "col": loc.col} if {
+	some name, rules in rules_by_name
 
-	name := $"{package_name_full}.{rule_names_ordered[rule_index]}"
+	full_name := $"{package_name_full}.{name}"
+
+	some rule in rules
 	loc := util.to_location_object(rule.head.location)
 }
 

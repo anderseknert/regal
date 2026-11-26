@@ -20,6 +20,7 @@ report contains violation if {
 	indices := _args_indices[name]
 
 	not _arg_used_in_call(indices, arg)
+	not _arg_used_as_value(indices, arg)
 
 	location := result.location(_first_named_arg_location(indices, arg))
 	violation := result.fail(rego.metadata.chain(), object.union(
@@ -68,6 +69,12 @@ _arg_used_in_call(indices, name) if {
 	# only check for vars here, as refs are already dealt with
 	arg.value == name
 	arg.type == "var"
+}
+
+_arg_used_as_value(indices, name) if {
+	some i in indices
+	input.rules[i].head.value.value == name
+	input.rules[i].head.value.type == "var"
 }
 
 _args_refs[name][arg] contains ref if {
@@ -125,4 +132,13 @@ _to_term(value) := {"type": "string", "value": value} if is_string(value)
 _nested(arr) if {
 	some item in arr
 	not type_name(item) in ast.scalar_types
+}
+
+_var_outside_args(i, args) if {
+	some name in args
+	ast.var_in_head(input.rules[i].head, name) or {
+		walk(input.rules[i].body, [_, node])
+		node.type == "var"
+		node.value == name
+	}
 }

@@ -64,7 +64,7 @@ aggregate_report contains violation if {
 _refs[str] contains ref.location if {
 	some ref
 	ast.found.refs[_][ref].value[0].value == "data"
-	ast.static_ref(ref)
+	ast.static_ref(ref.value)
 
 	str := concat(".", [term.value | some term in ref.value])
 }
@@ -83,7 +83,7 @@ _refs[ref] contains imported.path.location if {
 _package_locations[referenced_pkg][package_name] := [file, util.any_set_item(referenced_locations)] if {
 	some file, pkg in _aggregated
 
-	package_name := _common[file].package_name_full
+	package_name := _package_name[file]
 
 	some referenced_pkg, referenced_locations in pkg.refs
 
@@ -92,21 +92,20 @@ _package_locations[referenced_pkg][package_name] := [file, util.any_set_item(ref
 	file == min({other | some other in _files_by_package[package_name]; _aggregated[other].refs[referenced_pkg]})
 }
 
-_files_by_package[package_name] contains file if {
+_files_by_package[pkg_name] contains file if {
 	some file, _ in _aggregated
 
-	package_name := _common[file].package_name_full
+	pkg_name := _package_name[file]
 }
 
 # METADATA
 # schemas:
 #   - input: schema.regal.aggregate
-_import_graph[package_name] contains str if {
+_import_graph[pkg_name] contains str if {
 	some file, pkg in _aggregated
-
-	package_name := _common[file].package_name_full
-
 	some str, _ in pkg.refs
+
+	pkg_name := _package_name[file]
 }
 
 _reachable_index[pkg] := graph.reachable(_import_graph, {pkg}) if some pkg, _ in _import_graph
@@ -136,7 +135,7 @@ _aggregated[file] := agg if {
 	agg := input.aggregates_internal[file]["imports/circular-import"][_]
 }
 
-_common[file] := agg if {
+_package_name[file] := name if {
 	some file
-	agg := input.aggregates_internal[file].common[_]
+	name := input.aggregates_internal[file].common[_].package_name_full
 }

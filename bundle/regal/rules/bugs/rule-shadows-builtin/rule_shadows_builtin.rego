@@ -9,9 +9,11 @@ import data.regal.ast
 import data.regal.result
 
 report contains violation if {
-	head := input.rules[_].head
+	some name, rules in ast.rules_by_name
 
-	ast.ref_to_string(head.ref) in ast.builtin_namespaces
+	name in ast.builtin_namespaces
 
-	violation := result.fail(rego.metadata.chain(), result.location(head.ref))
+	some rule in rules
+
+	violation := result.fail(rego.metadata.chain(), result.location(rule.head.ref))
 }
